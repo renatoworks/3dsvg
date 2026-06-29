@@ -93,6 +93,7 @@ export function SVG3D(props: SVG3DProps) {
     onAnimationComplete,
     onLoadingChange,
     registerCanvas,
+    registerScene,
     children,
   } = props;
 
@@ -178,6 +179,7 @@ export function SVG3D(props: SVG3DProps) {
           onAnimationComplete={onAnimationComplete}
           onLoadingChange={onLoadingChange}
           registerCanvas={registerCanvas}
+          registerScene={registerScene}
         >
           {children}
         </SVG3DScene>

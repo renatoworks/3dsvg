@@ -487,6 +487,7 @@ export interface SVG3DSceneProps {
   onLoadingChange?: (loading: boolean, progress: number) => void;
   resetKey?: number;
   registerCanvas?: (canvas: HTMLCanvasElement) => void;
+  registerScene?: (scene: THREE.Scene) => void;
   children?: React.ReactNode;
 }
 
@@ -527,6 +528,7 @@ export function SVG3DScene({
   onLoadingChange,
   resetKey,
   registerCanvas,
+  registerScene,
   children,
 }: SVG3DSceneProps) {
   const meshGroupRef = useRef<THREE.Group>(null);
@@ -555,6 +557,7 @@ export function SVG3DScene({
         }
         const canvas = gl.domElement;
         registerCanvas?.(canvas);
+        registerScene?.(scene);
         canvas.addEventListener("webglcontextlost", (e) => {
           e.preventDefault();
           const wrapper = canvas.parentElement;
