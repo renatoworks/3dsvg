@@ -94,6 +94,7 @@ export interface SVG3DProps {
   // Advanced
   resetKey?: number; // increment to force position reset
   registerCanvas?: (canvas: HTMLCanvasElement) => void; // callback with the WebGL canvas element
+  registerScene?: (scene: import("three").Scene) => void; // callback with the Three.js scene (e.g. for glTF export)
   children?: React.ReactNode; // extra 3D elements rendered inside the scene
 }
 
