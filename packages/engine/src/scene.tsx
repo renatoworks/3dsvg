@@ -331,11 +331,22 @@ export function useExtrudedGeometry(
           }
           groups.get(key)!.push(geometry);
         }
+        // Colors are grouped by the order they first appear in the source SVG. Shapes
+        // that overlap in 2D (e.g. a hanger drawn on top of a bar it crosses) would
+        // otherwise extrude to the exact same Z range and z-fight. Nudging each
+        // later-drawn color group slightly forward stacks them like paper-cut layers
+        // instead, so the later shape wins the overlap the way painter's-order SVG does.
+        const layerGap = scaledDepth * 0.12;
         groupedGeometries = [];
+        let groupIndex = 0;
         for (const [key, geos] of groups) {
           const mergedGroup = BufferGeometryUtils.mergeGeometries(geos, false);
           geos.forEach((g) => g.dispose());
-          if (mergedGroup) groupedGeometries.push({ geometry: mergedGroup, color: colorForKey.get(key) ?? null });
+          if (mergedGroup) {
+            if (groupIndex > 0) mergedGroup.translate(0, 0, groupIndex * layerGap);
+            groupedGeometries.push({ geometry: mergedGroup, color: colorForKey.get(key) ?? null });
+          }
+          groupIndex++;
         }
       } else {
         const mergedAll = BufferGeometryUtils.mergeGeometries(individualGeos.map((g) => g.geometry), false);
