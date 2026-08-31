@@ -38,6 +38,7 @@ Renders a single 3D object. Provide either `text` or `svg` as content.
 - depth: number (default 1) — Extrusion depth. Higher = thicker.
 - smoothness: number (default 0.2) — Bevel and curve quality, 0–1.
 - color: string (default "#ffffff") — Base color hex.
+- preserveColors: boolean (default false) — Use each SVG path's own fill/stroke color instead of a single `color`. Renders one mesh per distinct color found in the SVG, so complex multi-color artwork costs more draw calls and produces larger 3D exports than the single-color default.
 
 ### Material props
 

@@ -46,6 +46,7 @@ See the full [engine docs](packages/engine/README.md) for all props.
 ## Web Editor Features
 
 - **4 input methods** — Text (10 Google Fonts), Pixel Editor, SVG Code, File Upload
+- **Multi-color rendering** — Preserve each SVG path's original fill/stroke color instead of one flat color, with a warning when a busy SVG will be costly to render in full color
 - **10 material presets** — Default, Plastic, Metal, Glass, Rubber, Chrome, Gold, Clay, Emissive, Holographic
 - **7 animations** — Spin, Float, Pulse, Wobble, Swing, Spin+Float, or static
 - **Textures** — 10 procedural presets or upload your own
@@ -55,6 +56,7 @@ See the full [engine docs](packages/engine/README.md) for all props.
 - **3D model export** — Download the scene as GLB (color + materials preserved), STL (3D printing), OBJ, or PLY
 - **Camera mode** — iPhone-style shutter button, aspect ratio picker, viewfinder overlay
 - **Interactive canvas** — Drag rotation with momentum, scroll zoom, cursor-follow orbit
+- **Precise numeric input** — Every setting with a slider also accepts a typed value, with its own up/down steppers
 - **Responsive** — Auto-zooms on narrow/portrait viewports to keep the 3D object visible
 - **Embed code export** — Copy-ready `<SVG3D>` JSX snippet with all props from the current editor state
 - **Drag & drop** — Drop SVG files anywhere on the page to load them

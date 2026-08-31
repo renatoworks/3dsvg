@@ -310,6 +310,7 @@ interface SVGTo3DCanvasProps {
   depth: number;
   smoothness: number;
   color: string;
+  preserveColors: boolean;
   bgColor: string;
   textureUrl: string | null;
   textureSettings: TextureSettings;
@@ -337,6 +338,7 @@ export function SVGTo3DCanvas({
   depth,
   smoothness,
   color,
+  preserveColors,
   bgColor,
   textureUrl,
   textureSettings,
@@ -395,6 +397,7 @@ export function SVGTo3DCanvas({
       depth={depth}
       smoothness={smoothness}
       color={color}
+      preserveColors={preserveColors}
       material={materialSettings.preset}
       metalness={materialSettings.metalness}
       roughness={materialSettings.roughness}

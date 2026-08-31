@@ -36,6 +36,10 @@ interface InputPanelProps {
   onCustomSvgChange: (v: string) => void;
   onFileSvgChange: (svg: string) => void;
   onPixelSvgChange: (svg: string) => void;
+  pixelColor: string;
+  onPixelColorChange: (v: string) => void;
+  preserveColors: boolean;
+  onPreserveColorsChange: (v: boolean) => void;
   onTextSvgChange: (svg: string) => void;
   onTextChange?: (text: string) => void;
   onFontChange?: (font: string) => void;
@@ -64,6 +68,10 @@ export function InputPanel({
   onCustomSvgChange,
   onFileSvgChange,
   onPixelSvgChange,
+  pixelColor,
+  onPixelColorChange,
+  preserveColors,
+  onPreserveColorsChange,
   onTextSvgChange,
   onTextChange,
   onFontChange,
@@ -175,7 +183,13 @@ export function InputPanel({
         className="w-80 rounded-xl bg-card/70 backdrop-blur-xl border border-white/[0.06] shadow-[0_8px_32px_oklch(0_0_0/0.4)] p-3"
       >
             <div className={inputTab === "draw" ? "" : "hidden"}>
-              <PixelEditor onSvgChange={onPixelSvgChange} />
+              <PixelEditor
+                onSvgChange={onPixelSvgChange}
+                color={pixelColor}
+                onColorChange={onPixelColorChange}
+                preserveColors={preserveColors}
+                onPreserveColorsChange={onPreserveColorsChange}
+              />
             </div>
             <div className={inputTab === "text" ? "" : "hidden"}>
               <TextInput onSvgChange={onTextSvgChange} onTextChange={onTextChange} onFontChange={onFontChange} initialText={initialText} initialFont={initialFont} active={inputTab === "text" && expanded} />

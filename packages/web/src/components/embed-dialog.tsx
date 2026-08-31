@@ -33,6 +33,7 @@ interface EmbedDialogProps {
   depth: number;
   smoothness: number;
   color: string;
+  preserveColors: boolean;
   materialSettings: MaterialSettings;
   textureUrl: string | null;
   textureSettings: TextureSettings;
@@ -62,6 +63,7 @@ function generateProps(props: EmbedDialogProps): string {
   if (props.depth !== 1) lines.push(`  depth={${props.depth}}`);
   if (props.smoothness !== 0.2) lines.push(`  smoothness={${props.smoothness}}`);
   if (props.color !== "#ffffff") lines.push(`  color="${props.color}"`);
+  if (props.preserveColors) lines.push(`  preserveColors`);
 
   if (props.materialSettings.preset !== "default") {
     lines.push(`  material="${props.materialSettings.preset}"`);
