@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { Settings2, CodeXml, MessageCircle, Download } from "lucide-react";
@@ -35,6 +35,20 @@ import {
   type MaterialSettings,
 } from "@/lib/types";
 
+// Rough client-side estimate of an SVG's color/shape complexity, used only
+// to warn before enabling multi-color rendering (which draws one mesh per
+// distinct color instead of one merged mesh).
+function estimateSvgColorCount(svg: string): number {
+  if (!svg) return 0;
+  const matches = svg.match(/fill\s*[:=]\s*["']?\s*(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|[a-zA-Z]+)/g) ?? [];
+  const colors = new Set(
+    matches
+      .map((m) => m.replace(/^fill\s*[:=]\s*["']?\s*/, "").trim().toLowerCase())
+      .filter((c) => c && c !== "none" && c !== "transparent")
+  );
+  return colors.size;
+}
+
 const SVGTo3DCanvas = dynamic(
   () =>
     import("@/components/svg-to-3d-canvas").then((mod) => mod.SVGTo3DCanvas),
@@ -56,6 +70,7 @@ export default function Home() {
   const [depth, setDepth] = useState(1);
   const [smoothness, setSmoothness] = useState(0.6);
   const [color, setColor] = useState("#4f46e5");
+  const [preserveColors, setPreserveColors] = useState(false);
   const [bgColor, setBgColor] = useState("#6961ff");
   const [textureUrl, setTextureUrl] = useState<string | null>(null);
   const [textureSettings, setTextureSettings] =
@@ -186,6 +201,7 @@ export default function Home() {
     setLastActiveSvg(tabSvg);
   }
   const activeSvg = tabSvg || lastActiveSvg;
+  const svgColorCount = useMemo(() => estimateSvgColorCount(activeSvg), [activeSvg]);
 
   return (
     <main className="relative w-screen overflow-hidden bg-background h-[100svh]">
@@ -196,6 +212,7 @@ export default function Home() {
           depth={depth}
           smoothness={smoothness}
           color={color}
+          preserveColors={preserveColors}
           bgColor={bgColor}
           textureUrl={textureUrl}
           textureSettings={textureSettings}
@@ -337,6 +354,9 @@ export default function Home() {
               onSmoothnessChange={setSmoothness}
               color={color}
               onColorChange={setColor}
+              preserveColors={preserveColors}
+              onPreserveColorsChange={setPreserveColors}
+              svgColorCount={svgColorCount}
               bgColor={bgColor}
               onBgColorChange={setBgColor}
               textureUrl={textureUrl}
@@ -410,6 +430,7 @@ export default function Home() {
         depth={depth}
         smoothness={smoothness}
         color={color}
+        preserveColors={preserveColors}
         materialSettings={materialSettings}
         textureUrl={textureUrl}
         textureSettings={textureSettings}

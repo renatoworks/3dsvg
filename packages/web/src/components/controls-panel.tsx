@@ -35,6 +35,7 @@ import {
 import { texturePresets } from "@/lib/procedural-textures";
 import {
   ChevronDown,
+  ChevronUp,
   Upload,
   Eraser,
   Box,
@@ -60,6 +61,9 @@ interface ControlsPanelProps {
   onSmoothnessChange: (v: number) => void;
   color: string;
   onColorChange: (v: string) => void;
+  preserveColors: boolean;
+  onPreserveColorsChange: (v: boolean) => void;
+  svgColorCount: number;
   bgColor: string;
   onBgColorChange: (v: string) => void;
   textureUrl: string | null;
@@ -120,6 +124,8 @@ const MATERIAL_PRESET_NAMES: Record<MaterialPreset, string> = {
   emissive: "Emissive",
   holographic: "Holographic",
 };
+
+const NUMBER_INPUT_CLASS = "w-20 h-5";
 
 const ANIMATION_OPTIONS: { value: AnimationType; label: string }[] = [
   { value: "none", label: "None" },
@@ -186,7 +192,14 @@ function Section({
   );
 }
 
-// Commit-based number input — shows prop value, only pushes on blur/Enter
+function roundToStep(v: number, step: number): number {
+  const precision = (String(step).split(".")[1] || "").length;
+  return parseFloat((Math.round(v / step) * step).toFixed(precision));
+}
+
+// Commit-based number input — shows prop value, only pushes on blur/Enter.
+// Native browser spin buttons are hidden in favor of custom chevrons so
+// they can be styled to match the rest of the panel.
 function CommitNumberInput({
   value,
   onCommit,
@@ -210,10 +223,12 @@ function CommitNumberInput({
     if (!focused) setLocal(String(value));
   }, [value, focused]);
 
+  const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
+
   const commit = () => {
     const parsed = parseFloat(local);
     if (!isNaN(parsed)) {
-      const clamped = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, parsed));
+      const clamped = clamp(parsed);
       onCommit(clamped);
       setLocal(String(clamped));
     } else {
@@ -221,19 +236,50 @@ function CommitNumberInput({
     }
   };
 
+  const bump = (dir: 1 | -1) => {
+    const stepVal = step ?? 1;
+    const parsedLocal = parseFloat(local);
+    const base = focused && !isNaN(parsedLocal) ? parsedLocal : value;
+    const next = clamp(roundToStep(base + dir * stepVal, stepVal));
+    onCommit(next);
+    setLocal(String(next));
+  };
+
   return (
-    <input
-      type="number"
-      value={local}
-      onChange={(e) => setLocal(e.target.value)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => { setFocused(false); commit(); }}
-      onKeyDown={(e) => { if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); } }}
-      min={min}
-      max={max}
-      step={step}
-      className={className ?? "w-16 h-7 rounded-md border border-input bg-background/50 px-2 text-xs font-mono text-center"}
-    />
+    <div className={`${className ?? "w-20 h-5"} group relative flex items-center rounded border border-transparent bg-transparent hover:border-input focus-within:border-input focus-within:bg-background/50 focus-within:ring-1 focus-within:ring-ring`}>
+      <input
+        type="number"
+        value={local}
+        onChange={(e) => setLocal(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => { setFocused(false); commit(); }}
+        onKeyDown={(e) => { if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); } }}
+        min={min}
+        max={max}
+        step={step}
+        className="h-full w-full min-w-0 rounded bg-transparent pl-1 pr-4 text-center text-xs font-mono text-muted-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      <div className="absolute right-0.5 top-0 flex h-full flex-col justify-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <button
+          type="button"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => bump(1)}
+          className="flex h-2.5 w-3 items-center justify-center text-muted-foreground hover:text-foreground"
+        >
+          <ChevronUp className="h-2.5 w-2.5" />
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => bump(-1)}
+          className="flex h-2.5 w-3 items-center justify-center text-muted-foreground hover:text-foreground"
+        >
+          <ChevronDown className="h-2.5 w-2.5" />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -248,6 +294,9 @@ export function ControlsPanel({
   onSmoothnessChange,
   color,
   onColorChange,
+  preserveColors,
+  onPreserveColorsChange,
+  svgColorCount,
   bgColor,
   onBgColorChange,
   textureUrl,
@@ -313,27 +362,41 @@ export function ControlsPanel({
       {/* 1. Object */}
       <Section icon={Box} title="Object" open={openSection === "object"} onToggle={() => toggleSection("object")}>
         <div className="space-y-2">
-          <div className="relative flex items-center gap-2 h-8 rounded-md border border-input bg-background/30 px-2 cursor-pointer overflow-hidden">
-            <input type="color" value={color} onChange={(e) => onColorChange(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
-            <div className="h-4 w-4 rounded-sm border border-white/10 shrink-0" style={{ backgroundColor: color }} />
-            <span className="text-xs font-mono text-muted-foreground">{color}</span>
+          <div className={`space-y-2 transition-opacity ${preserveColors ? "opacity-40 pointer-events-none" : ""}`}>
+            <div className="relative flex items-center gap-2 h-8 rounded-md border border-input bg-background/30 px-2 cursor-pointer overflow-hidden">
+              <input type="color" value={color} onChange={(e) => onColorChange(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+              <div className="h-4 w-4 rounded-sm border border-white/10 shrink-0" style={{ backgroundColor: color }} />
+              <span className="text-xs font-mono text-muted-foreground">{color}</span>
+            </div>
+            <div className="flex gap-1.5">
+              {COLOR_PRESETS.map((preset) => (
+                <button
+                  key={preset.hex}
+                  className={`h-5 w-5 rounded-full border border-white/10 transition-transform hover:scale-110 ${color.toLowerCase() === preset.hex.toLowerCase() ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`}
+                  style={{ backgroundColor: preset.hex }}
+                  onClick={() => onColorChange(preset.hex)}
+                />
+              ))}
+            </div>
           </div>
-          <div className="flex gap-1.5">
-            {COLOR_PRESETS.map((preset) => (
-              <button
-                key={preset.hex}
-                className={`h-5 w-5 rounded-full border border-white/10 transition-transform hover:scale-110 ${color.toLowerCase() === preset.hex.toLowerCase() ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`}
-                style={{ backgroundColor: preset.hex }}
-                onClick={() => onColorChange(preset.hex)}
-              />
-            ))}
+
+          <div className="flex items-center justify-between pt-1">
+            <Label htmlFor="preserve-colors" className="text-xs font-medium text-muted-foreground">
+              Use original SVG colors
+            </Label>
+            <Switch id="preserve-colors" checked={preserveColors} onCheckedChange={onPreserveColorsChange} />
           </div>
+          {preserveColors && svgColorCount > 6 && (
+            <p className="text-[11px] leading-snug text-amber-400/80">
+              This SVG has {svgColorCount} distinct colors — multi-color rendering draws one mesh per color, so it will be slower and produce larger exports than a single-color model.
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Depth</Label>
-            <span className="text-xs text-muted-foreground font-mono">{depth.toFixed(1)}</span>
+            <CommitNumberInput value={depth} onCommit={onDepthChange} min={0.5} max={10} step={0.1} className={NUMBER_INPUT_CLASS} />
           </div>
           <Slider value={[depth]} onValueChange={([v]) => onDepthChange(v)} min={0.5} max={10} step={0.1} />
         </div>
@@ -341,7 +404,7 @@ export function ControlsPanel({
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Smoothness</Label>
-            <span className="text-xs text-muted-foreground font-mono">{(smoothness * 100).toFixed(0)}%</span>
+            <CommitNumberInput value={smoothness} onCommit={onSmoothnessChange} min={0} max={1} step={0.05} className={NUMBER_INPUT_CLASS} />
           </div>
           <Slider value={[smoothness]} onValueChange={([v]) => onSmoothnessChange(v)} min={0} max={1} step={0.05} />
         </div>
@@ -349,7 +412,7 @@ export function ControlsPanel({
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Zoom</Label>
-            <span className="text-xs text-muted-foreground font-mono">{zoom.toFixed(1)}</span>
+            <CommitNumberInput value={zoom} onCommit={onZoomChange} min={2} max={20} step={0.5} className={NUMBER_INPUT_CLASS} />
           </div>
           <Slider value={[zoom]} onValueChange={([v]) => onZoomChange(v)} min={2} max={20} step={0.5} />
         </div>
@@ -428,21 +491,33 @@ export function ControlsPanel({
             <div className="space-y-2">
               <div className="flex justify-between">
                 <Label className="text-xs">Metalness</Label>
-                <span className="text-xs text-muted-foreground font-mono">{materialSettings.metalness.toFixed(2)}</span>
+                <CommitNumberInput
+                  value={materialSettings.metalness}
+                  onCommit={(v) => onMaterialSettingsChange({ ...materialSettings, metalness: v })}
+                  min={0} max={1} step={0.01} className={NUMBER_INPUT_CLASS}
+                />
               </div>
               <Slider value={[materialSettings.metalness]} onValueChange={([v]) => onMaterialSettingsChange({ ...materialSettings, metalness: v })} min={0} max={1} step={0.01} />
             </div>
             <div className="space-y-2">
               <div className="flex justify-between">
                 <Label className="text-xs">Roughness</Label>
-                <span className="text-xs text-muted-foreground font-mono">{materialSettings.roughness.toFixed(2)}</span>
+                <CommitNumberInput
+                  value={materialSettings.roughness}
+                  onCommit={(v) => onMaterialSettingsChange({ ...materialSettings, roughness: v })}
+                  min={0} max={1} step={0.01} className={NUMBER_INPUT_CLASS}
+                />
               </div>
               <Slider value={[materialSettings.roughness]} onValueChange={([v]) => onMaterialSettingsChange({ ...materialSettings, roughness: v })} min={0} max={1} step={0.01} />
             </div>
             <div className="space-y-2">
               <div className="flex justify-between">
                 <Label className="text-xs">Opacity</Label>
-                <span className="text-xs text-muted-foreground font-mono">{materialSettings.opacity.toFixed(2)}</span>
+                <CommitNumberInput
+                  value={materialSettings.opacity}
+                  onCommit={(v) => onMaterialSettingsChange({ ...materialSettings, opacity: v, transparent: v < 1 })}
+                  min={0} max={1} step={0.01} className={NUMBER_INPUT_CLASS}
+                />
               </div>
               <Slider value={[materialSettings.opacity]} onValueChange={([v]) => onMaterialSettingsChange({ ...materialSettings, opacity: v, transparent: v < 1 })} min={0} max={1} step={0.01} />
             </div>
@@ -482,17 +557,38 @@ export function ControlsPanel({
               Transform
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-3 pt-3">
-              {[
-                { label: "Repeat X", key: "repeatX" as const, min: 0.1, max: 5, step: 0.05, format: (v: number) => `${v.toFixed(2)}x` },
-                { label: "Repeat Y", key: "repeatY" as const, min: 0.1, max: 5, step: 0.05, format: (v: number) => `${v.toFixed(2)}x` },
-                { label: "Rotation", key: "rotation" as const, min: -Math.PI, max: Math.PI, step: 0.01, format: (v: number) => `${((v * 180) / Math.PI).toFixed(0)}\u00B0` },
-                { label: "Offset X", key: "offsetX" as const, min: -2, max: 2, step: 0.01, format: (v: number) => v.toFixed(2) },
-                { label: "Offset Y", key: "offsetY" as const, min: -2, max: 2, step: 0.01, format: (v: number) => v.toFixed(2) },
-              ].map(({ label, key, min, max, step, format }) => (
+              {([
+                { label: "Repeat X", key: "repeatX", min: 0.1, max: 5, step: 0.05 },
+                { label: "Repeat Y", key: "repeatY", min: 0.1, max: 5, step: 0.05 },
+                {
+                  label: "Rotation", key: "rotation", min: -Math.PI, max: Math.PI, step: 0.01,
+                  toEdit: (v: number) => Math.round((v * 180) / Math.PI),
+                  fromEdit: (deg: number) => (deg * Math.PI) / 180,
+                  editMin: -180, editMax: 180, editStep: 1,
+                },
+                { label: "Offset X", key: "offsetX", min: -2, max: 2, step: 0.01 },
+                { label: "Offset Y", key: "offsetY", min: -2, max: 2, step: 0.01 },
+              ] as {
+                label: string;
+                key: keyof TextureSettings;
+                min: number;
+                max: number;
+                step: number;
+                toEdit?: (v: number) => number;
+                fromEdit?: (v: number) => number;
+                editMin?: number;
+                editMax?: number;
+                editStep?: number;
+              }[]).map(({ label, key, min, max, step, toEdit, fromEdit, editMin, editMax, editStep }) => (
                 <div key={key} className="space-y-2">
                   <div className="flex justify-between">
                     <Label className="text-xs">{label}</Label>
-                    <span className="text-xs text-muted-foreground font-mono">{format(textureSettings[key])}</span>
+                    <CommitNumberInput
+                      value={toEdit ? toEdit(textureSettings[key]) : textureSettings[key]}
+                      onCommit={(v) => updateTexture({ [key]: fromEdit ? fromEdit(v) : v })}
+                      min={editMin ?? min} max={editMax ?? max} step={editStep ?? step}
+                      className={NUMBER_INPUT_CLASS}
+                    />
                   </div>
                   <Slider value={[textureSettings[key]]} onValueChange={([v]) => updateTexture({ [key]: v })} min={min} max={max} step={step} />
                 </div>
@@ -524,7 +620,7 @@ export function ControlsPanel({
             <div className="space-y-2">
               <div className="flex justify-between">
                 <Label className="text-xs font-medium text-muted-foreground">Speed</Label>
-                <span className="text-xs text-muted-foreground font-mono">{animateSpeed.toFixed(1)}x</span>
+                <CommitNumberInput value={animateSpeed} onCommit={onAnimateSpeedChange} min={0.1} max={5} step={0.1} className={NUMBER_INPUT_CLASS} />
               </div>
               <Slider value={[animateSpeed]} onValueChange={([v]) => onAnimateSpeedChange(v)} min={0.1} max={5} step={0.1} />
             </div>
@@ -549,7 +645,7 @@ export function ControlsPanel({
           <div className="space-y-2">
             <div className="flex justify-between">
               <Label className="text-xs font-medium text-muted-foreground">Strength</Label>
-              <span className="text-xs text-muted-foreground font-mono">{orbitStrength.toFixed(2)}</span>
+              <CommitNumberInput value={orbitStrength} onCommit={onOrbitStrengthChange} min={0.01} max={0.5} step={0.01} className={NUMBER_INPUT_CLASS} />
             </div>
             <Slider value={[orbitStrength]} onValueChange={([v]) => onOrbitStrengthChange(v)} min={0.01} max={0.5} step={0.01} />
           </div>
@@ -562,7 +658,7 @@ export function ControlsPanel({
           <div className="space-y-2">
             <div className="flex justify-between">
               <Label className="text-xs font-medium text-muted-foreground">Delay</Label>
-              <span className="text-xs text-muted-foreground font-mono">{resetDelay.toFixed(1)}s</span>
+              <CommitNumberInput value={resetDelay} onCommit={onResetDelayChange} min={0.5} max={10} step={0.5} className={NUMBER_INPUT_CLASS} />
             </div>
             <Slider value={[resetDelay]} onValueChange={([v]) => onResetDelayChange(v)} min={0.5} max={10} step={0.5} />
           </div>
@@ -574,7 +670,11 @@ export function ControlsPanel({
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Key Light X</Label>
-            <span className="text-xs text-muted-foreground font-mono">{lightSettings.keyX.toFixed(1)}</span>
+            <CommitNumberInput
+              value={lightSettings.keyX}
+              onCommit={(v) => onLightSettingsChange({ ...lightSettings, keyX: v })}
+              min={-10} max={10} step={0.5} className={NUMBER_INPUT_CLASS}
+            />
           </div>
           <Slider value={[lightSettings.keyX]} onValueChange={([v]) => onLightSettingsChange({ ...lightSettings, keyX: v })} min={-10} max={10} step={0.5} />
         </div>
@@ -582,7 +682,11 @@ export function ControlsPanel({
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Key Light Y</Label>
-            <span className="text-xs text-muted-foreground font-mono">{lightSettings.keyY.toFixed(1)}</span>
+            <CommitNumberInput
+              value={lightSettings.keyY}
+              onCommit={(v) => onLightSettingsChange({ ...lightSettings, keyY: v })}
+              min={-10} max={10} step={0.5} className={NUMBER_INPUT_CLASS}
+            />
           </div>
           <Slider value={[lightSettings.keyY]} onValueChange={([v]) => onLightSettingsChange({ ...lightSettings, keyY: v })} min={-10} max={10} step={0.5} />
         </div>
@@ -590,7 +694,11 @@ export function ControlsPanel({
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Key Light Z</Label>
-            <span className="text-xs text-muted-foreground font-mono">{lightSettings.keyZ.toFixed(1)}</span>
+            <CommitNumberInput
+              value={lightSettings.keyZ}
+              onCommit={(v) => onLightSettingsChange({ ...lightSettings, keyZ: v })}
+              min={-10} max={10} step={0.5} className={NUMBER_INPUT_CLASS}
+            />
           </div>
           <Slider value={[lightSettings.keyZ]} onValueChange={([v]) => onLightSettingsChange({ ...lightSettings, keyZ: v })} min={-10} max={10} step={0.5} />
         </div>
@@ -598,7 +706,11 @@ export function ControlsPanel({
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Key Intensity</Label>
-            <span className="text-xs text-muted-foreground font-mono">{lightSettings.keyIntensity.toFixed(1)}</span>
+            <CommitNumberInput
+              value={lightSettings.keyIntensity}
+              onCommit={(v) => onLightSettingsChange({ ...lightSettings, keyIntensity: v })}
+              min={0} max={5} step={0.1} className={NUMBER_INPUT_CLASS}
+            />
           </div>
           <Slider value={[lightSettings.keyIntensity]} onValueChange={([v]) => onLightSettingsChange({ ...lightSettings, keyIntensity: v })} min={0} max={5} step={0.1} />
         </div>
@@ -606,7 +718,11 @@ export function ControlsPanel({
         <div className="space-y-2">
           <div className="flex justify-between">
             <Label className="text-xs font-medium text-muted-foreground">Ambient</Label>
-            <span className="text-xs text-muted-foreground font-mono">{lightSettings.ambientIntensity.toFixed(2)}</span>
+            <CommitNumberInput
+              value={lightSettings.ambientIntensity}
+              onCommit={(v) => onLightSettingsChange({ ...lightSettings, ambientIntensity: v })}
+              min={0} max={2} step={0.05} className={NUMBER_INPUT_CLASS}
+            />
           </div>
           <Slider value={[lightSettings.ambientIntensity]} onValueChange={([v]) => onLightSettingsChange({ ...lightSettings, ambientIntensity: v })} min={0} max={2} step={0.05} />
         </div>

@@ -66,6 +66,7 @@ Provide either `text` or `svg`. If both are given, `svg` takes priority.
 | `depth` | `number` | `1` | Extrusion depth (0.5 = flat, 10 = very deep) |
 | `smoothness` | `number` | `0.2` | Curve and bevel quality, 0–1 |
 | `color` | `string` | `"#ffffff"` | Base color (hex) |
+| `preserveColors` | `boolean` | `false` | Use each SVG path's own fill/stroke color instead of `color`. Renders one mesh per distinct color, so busy multi-color SVGs cost more draw calls than the single-color default |
 
 ### Material
 

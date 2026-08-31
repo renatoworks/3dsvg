@@ -34,6 +34,7 @@ export interface SVG3DProps {
   depth?: number; // default 1
   smoothness?: number; // default 0.2
   color?: string; // default "#ffffff"
+  preserveColors?: boolean; // use each SVG path's own fill/stroke color instead of `color`, default false
 
   // Material
   material?: MaterialPreset;
@@ -104,6 +105,7 @@ export const defaultProps: Required<
     | "depth"
     | "smoothness"
     | "color"
+    | "preserveColors"
     | "material"
     | "metalness"
     | "roughness"
@@ -139,6 +141,7 @@ export const defaultProps: Required<
   depth: 1,
   smoothness: 0.2,
   color: "#ffffff",
+  preserveColors: false,
   material: "default",
   metalness: 0.15,
   roughness: 0.35,

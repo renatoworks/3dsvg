@@ -53,6 +53,7 @@ export function SVG3D(props: SVG3DProps) {
     depth = defaultProps.depth,
     smoothness = defaultProps.smoothness,
     color = defaultProps.color,
+    preserveColors = defaultProps.preserveColors,
     material = defaultProps.material,
     metalness,
     roughness,
@@ -146,6 +147,7 @@ export function SVG3D(props: SVG3DProps) {
           depth={depth}
           smoothness={smoothness}
           color={color}
+          preserveColors={preserveColors}
           materialSettings={materialSettings}
           rotationX={rotationX}
           rotationY={rotationY}
@@ -200,6 +202,7 @@ export type {
   SVG3DSceneProps,
   ExtrudedSVGProps,
   ExtrudedGeometryResult,
+  ColoredGeometry,
 } from "./scene";
 
 // Controls
