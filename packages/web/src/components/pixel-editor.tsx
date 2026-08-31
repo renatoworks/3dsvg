@@ -11,22 +11,28 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Eraser, Paintbrush, RotateCcw } from "lucide-react";
 
 interface PixelEditorProps {
   onSvgChange: (svg: string) => void;
+  color: string;
+  onColorChange: (v: string) => void;
+  preserveColors: boolean;
+  onPreserveColorsChange: (v: boolean) => void;
 }
 
-// Traces outlines of filled pixel regions using edge detection.
-// Produces clean merged shapes instead of individual rectangles,
+type Grid = (string | null)[][];
+
+// Traces the outline of a boolean mask into SVG path data using edge
+// detection. Produces clean merged shapes instead of individual rectangles,
 // which is critical for transparent materials (no internal faces).
-function pixelsToSvg(pixels: boolean[][], gridSize: number): string {
-  const cellSize = Math.floor(200 / gridSize);
-  const totalSize = cellSize * gridSize;
-
-  const isFilled = (x: number, y: number) =>
-    x >= 0 && x < gridSize && y >= 0 && y < gridSize && pixels[y][x];
-
+function traceMaskToPath(
+  isFilled: (x: number, y: number) => boolean,
+  gridSize: number,
+  cellSize: number
+): string {
   // Collect all horizontal and vertical edges between filled/empty cells
   type Edge = { x1: number; y1: number; x2: number; y2: number };
   const edges: Edge[] = [];
@@ -123,14 +129,40 @@ function pixelsToSvg(pixels: boolean[][], gridSize: number): string {
     pathData += "Z ";
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalSize}" height="${totalSize}" viewBox="0 0 ${totalSize} ${totalSize}"><path d="${pathData.trim()}" fill="black" fill-rule="evenodd"/></svg>`;
+  return pathData.trim();
 }
 
-function createEmptyGrid(size: number): boolean[][] {
-  return Array.from({ length: size }, () => Array(size).fill(false));
+// Renders each distinct paint color as its own traced path, so downstream
+// multi-color rendering can pick up per-color meshes.
+function pixelsToSvg(pixels: Grid, gridSize: number): string {
+  const cellSize = Math.floor(200 / gridSize);
+  const totalSize = cellSize * gridSize;
+
+  const colors = Array.from(
+    new Set(pixels.flat().filter((c): c is string => c !== null))
+  );
+  if (colors.length === 0) return "";
+
+  const paths = colors
+    .map((clr) => {
+      const isFilled = (x: number, y: number) =>
+        x >= 0 && x < gridSize && y >= 0 && y < gridSize && pixels[y][x] === clr;
+      const d = traceMaskToPath(isFilled, gridSize, cellSize);
+      return d ? `<path d="${d}" fill="${clr}" fill-rule="evenodd"/>` : "";
+    })
+    .filter(Boolean)
+    .join("");
+
+  if (!paths) return "";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalSize}" height="${totalSize}" viewBox="0 0 ${totalSize} ${totalSize}">${paths}</svg>`;
 }
 
-function createDefaultGrid(): boolean[][] {
+function createEmptyGrid(size: number): Grid {
+  return Array.from({ length: size }, () => Array(size).fill(null));
+}
+
+function createDefaultGrid(): Grid {
   // Classic Space Invader — symmetric, centered in 16x16
   // Using a bitmap approach: define rows as binary strings (1=filled)
   const rows = [
@@ -148,18 +180,25 @@ function createDefaultGrid(): boolean[][] {
   for (let r = 0; r < rows.length; r++) {
     for (let c = 0; c < 16; c++) {
       if (rows[r][c] === "1") {
-        grid[startY + r][c] = true;
+        grid[startY + r][c] = "#000000";
       }
     }
   }
   return grid;
 }
 
-export function PixelEditor({ onSvgChange }: PixelEditorProps) {
-  const [gridSize, setGridSize] = useState(16);
-  const [pixels, setPixels] = useState<boolean[][]>(() => createDefaultGrid());
+export function PixelEditor({
+  onSvgChange,
+  color,
+  onColorChange,
+  preserveColors,
+  onPreserveColorsChange,
+}: PixelEditorProps) {
+  const [gridSize] = useState(16);
+  const [pixels, setPixels] = useState<Grid>(() => createDefaultGrid());
   const [tool, setTool] = useState<"draw" | "erase">("draw");
   const [isDrawing, setIsDrawing] = useState(false);
+  const eraseModeRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState(0);
 
@@ -181,27 +220,29 @@ export function PixelEditor({ onSvgChange }: PixelEditorProps) {
   }, [pixels, gridSize, onSvgChange]);
 
   const togglePixel = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, erase: boolean) => {
       setPixels((prev) => {
         const next = prev.map((row) => [...row]);
-        next[y][x] = tool === "draw";
+        next[y][x] = erase ? null : color;
         return next;
       });
     },
-    [tool]
+    [color]
   );
 
   const handlePointerDown = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, button: number) => {
+      const erase = button === 2 || tool === "erase";
+      eraseModeRef.current = erase;
       setIsDrawing(true);
-      togglePixel(x, y);
+      togglePixel(x, y, erase);
     },
-    [togglePixel]
+    [tool, togglePixel]
   );
 
   const handlePointerEnter = useCallback(
     (x: number, y: number) => {
-      if (isDrawing) togglePixel(x, y);
+      if (isDrawing) togglePixel(x, y, eraseModeRef.current);
     },
     [isDrawing, togglePixel]
   );
@@ -242,6 +283,18 @@ export function PixelEditor({ onSvgChange }: PixelEditorProps) {
         >
           <Eraser className="h-3.5 w-3.5" />
         </Button>
+        <div
+          className="relative h-7 w-7 shrink-0 rounded-md border border-input overflow-hidden cursor-pointer"
+          title="Drawing color"
+        >
+          <input
+            type="color"
+            value={color}
+            onChange={(e) => onColorChange(e.target.value)}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+          <div className="h-full w-full" style={{ backgroundColor: color }} />
+        </div>
         <Button
           variant="outline"
           size="sm"
@@ -253,11 +306,20 @@ export function PixelEditor({ onSvgChange }: PixelEditorProps) {
         </Button>
       </div>
 
+      {/* Multi-color rendering switch */}
+      <div className="flex items-center justify-between">
+        <Label htmlFor="pixel-multicolor" className="text-xs font-medium text-muted-foreground cursor-pointer">
+          Multi-color rendering
+        </Label>
+        <Switch id="pixel-multicolor" checked={preserveColors} onCheckedChange={onPreserveColorsChange} />
+      </div>
+
       {/* Pixel grid */}
       <div
         ref={containerRef}
         className="w-full border rounded-md bg-white overflow-hidden select-none touch-none"
         style={{ aspectRatio: "1" }}
+        onContextMenu={(e) => e.preventDefault()}
       >
         {cellPx > 0 && (
           <div
@@ -271,18 +333,19 @@ export function PixelEditor({ onSvgChange }: PixelEditorProps) {
             }}
           >
             {pixels.map((row, y) =>
-              row.map((filled, x) => (
+              row.map((cellColor, x) => (
                 <div
                   key={`${x}-${y}`}
                   onPointerDown={(e) => {
                     e.preventDefault();
-                    handlePointerDown(x, y);
+                    handlePointerDown(x, y, e.button);
                   }}
                   onPointerEnter={() => handlePointerEnter(x, y)}
+                  onContextMenu={(e) => e.preventDefault()}
                   style={{
                     width: cellPx,
                     height: cellPx,
-                    backgroundColor: filled ? "#000" : "transparent",
+                    backgroundColor: cellColor ?? "transparent",
                     boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,0.08)",
                   }}
                 />

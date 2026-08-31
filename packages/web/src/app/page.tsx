@@ -268,6 +268,10 @@ export default function Home() {
             onCustomSvgChange={setCustomSvg}
             onFileSvgChange={setFileSvg}
             onPixelSvgChange={handlePixelSvgChange}
+            pixelColor={color}
+            onPixelColorChange={setColor}
+            preserveColors={preserveColors}
+            onPreserveColorsChange={setPreserveColors}
             onTextSvgChange={handleTextSvgChange}
             onTextChange={setCurrentText}
             onFontChange={setCurrentFont}
